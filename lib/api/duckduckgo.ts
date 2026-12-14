@@ -9,8 +9,7 @@ const DEFAULT_LOCALE = "en-us";
  * Search DuckDuckGo for news articles.
  * Returns results formatted as NewsArticle[] for the news layer.
  *
- * Note: DDG results have no geolocation data. Articles are returned with
- * lat/lon = NaN to signal "no geo". Callers should filter or handle accordingly.
+ * Unlocated results remain in the text feed only.
  */
 export async function searchNews(
   query: string = DEFAULT_QUERY,
@@ -24,16 +23,16 @@ export async function searchNews(
 
     if (!results.results || results.results.length === 0) return [];
 
-    return results.results.slice(0, MAX_RESULTS).map((r, i) => ({
-      id: `ddg-${Date.now()}-${i}`,
-      title: r.title || "Untitled",
+    return results.results.slice(0, MAX_RESULTS).filter(r => r.title && r.url).map((r) => ({
+      id: `ddg-${r.url}`,
+      title: r.title,
       url: r.url,
       source: r.hostname || "DuckDuckGo",
-      latitude: NaN, // DDG has no geolocation — NaN signals "no geo data"
-      longitude: NaN,
-      date: new Date().toISOString(),
-      language: "en",
-      tone: 0,
+      latitude: null,
+      longitude: null,
+      date: null,
+      language: "Unknown",
+      tone: null,
       imageUrl: r.icon || undefined,
     }));
   } catch (err) {

@@ -5,7 +5,7 @@ import { fetchRssNews } from "@/lib/api/rss-news";
 import { NEWS_CACHE_TTL_MS } from "@/lib/constants";
 import type { NewsArticle } from "@/types";
 
-// Server-side cache (stale-while-revalidate)
+// Server-side cache (fresh results only)
 let cachedResults: NewsArticle[] = [];
 let lastFetch = 0;
 const CACHE_TTL = NEWS_CACHE_TTL_MS;
@@ -26,13 +26,7 @@ async function fetchRealtimeNews(query?: string): Promise<NewsArticle[]> {
 
   if (graphResult.status === "fulfilled") articles.push(...graphResult.value);
   if (rssResult.status === "fulfilled") articles.push(...rssResult.value);
-  if (ddgResult.status === "fulfilled") {
-    // Filter DDG articles with no geo data (NaN lat/lon)
-    const ddgGeo = ddgResult.value.filter(
-      (a) => !isNaN(a.latitude) && !isNaN(a.longitude)
-    );
-    articles.push(...ddgGeo);
-  }
+  if (ddgResult.status === "fulfilled") articles.push(...ddgResult.value);
 
   // Dedupe by URL
   const seen = new Set<string>();
@@ -77,9 +71,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(articles);
   } catch (error) {
     console.error("Realtime news API error:", error);
-    return NextResponse.json(
-      cachedResults.length > 0 ? cachedResults : [],
-      { status: cachedResults.length > 0 ? 200 : 500 }
-    );
+    return NextResponse.json([], { status: 503 });
   }
 }

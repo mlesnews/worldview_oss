@@ -113,7 +113,7 @@ export async function searchLiveStreams(
 
 /**
  * Search for live streams near a viewport center by finding nearest seed cities.
- * Results are plotted at the city's known coordinates, not the raw viewport center.
+ * Search centers scope the query only. Snippets cannot locate a stream.
  */
 export async function searchLiveStreamsAtLocation(
   apiKey: string,
@@ -184,10 +184,10 @@ async function searchAtLocation(
         title: item.snippet.title,
         channelTitle: item.snippet.channelTitle,
         videoId: item.id.videoId,
-        latitude: lat + (Math.random() - 0.5) * 0.1,
-        longitude: lon + (Math.random() - 0.5) * 0.1,
+        latitude: null,
+        longitude: null,
         thumbnailUrl: item.snippet.thumbnails?.medium?.url || "",
-        city,
+        city: "Unknown",
       });
     }
     return streams;

@@ -47,16 +47,7 @@ function AgentResultCard({ item }: { item: AgentIntelItemClient }) {
         {item.summary}
       </div>
       <div className="flex items-center gap-3 mt-0.5">
-        {item.latitude !== 0 && (
-          <span className="text-[7px] font-mono text-green-700/40">
-            {item.latitude.toFixed(2)}°, {item.longitude.toFixed(2)}°
-          </span>
-        )}
-        {item.confidence > 0 && (
-          <span className="text-[7px] font-mono text-green-700/40">
-            CONF: {(item.confidence * 100).toFixed(0)}%
-          </span>
-        )}
+        <span className="text-[8px] font-mono text-green-500">Location unknown</span>
         {item.sourceUrl && (
           <a
             href={item.sourceUrl}

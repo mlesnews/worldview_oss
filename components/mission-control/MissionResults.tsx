@@ -1,6 +1,5 @@
 "use client";
 
-import { useWorldViewStore } from "@/stores/worldview-store";
 import type { AgentIntelItemClient } from "@/types";
 
 interface Props {
@@ -15,16 +14,6 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 export default function MissionResults({ results }: Props) {
-  const flyTo = useWorldViewStore((s) => s.flyTo);
-  const closeMissionModal = useWorldViewStore((s) => s.closeMissionModal);
-
-  const handleClick = (item: AgentIntelItemClient) => {
-    if (item.latitude && item.longitude) {
-      flyTo(item.longitude, item.latitude, 500_000);
-      closeMissionModal();
-    }
-  };
-
   return (
     <div className="flex flex-col flex-1 min-h-0">
       <div className="text-[9px] font-mono tracking-[0.15em] text-green-600/50 px-3 py-2 flex-shrink-0">
@@ -38,27 +27,14 @@ export default function MissionResults({ results }: Props) {
         ) : (
           <div className="space-y-1.5">
             {results.map((item) => (
-              <button
+              <article
                 key={item.id}
-                onClick={() => handleClick(item)}
-                className="w-full text-left p-2 border border-green-900/20 bg-green-950/10 hover:bg-green-950/25 hover:border-green-800/30 transition-all cursor-pointer"
+                className="w-full text-left p-2 border border-green-900/20 bg-green-950/10"
               >
                 <div className="flex items-start justify-between gap-2 mb-1">
                   <span className="text-[9px] font-mono text-green-400/90 leading-tight">
                     {item.title}
                   </span>
-                  {/* Confidence bar */}
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    <div className="w-12 h-1 bg-green-950/40 overflow-hidden">
-                      <div
-                        className="h-full bg-green-500/60"
-                        style={{ width: `${item.confidence * 100}%` }}
-                      />
-                    </div>
-                    <span className="text-[7px] font-mono text-green-600/40">
-                      {Math.round(item.confidence * 100)}%
-                    </span>
-                  </div>
                 </div>
 
                 {item.summary && (
@@ -78,13 +54,14 @@ export default function MissionResults({ results }: Props) {
                       {item.subcategory.toUpperCase()}
                     </span>
                   )}
-                  {(item.latitude !== 0 || item.longitude !== 0) && (
-                    <span className="text-[7px] font-mono text-green-700/30">
-                      {item.latitude.toFixed(2)}°, {item.longitude.toFixed(2)}°
-                    </span>
+                  <span className="text-[8px] font-mono text-green-500">Location unknown</span>
+                  {item.sourceUrl && (
+                    <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-xs underline text-green-400">
+                      Open source
+                    </a>
                   )}
                 </div>
-              </button>
+              </article>
             ))}
           </div>
         )}

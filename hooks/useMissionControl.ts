@@ -1,13 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useCallback } from "react";
 import { useWorldViewStore } from "@/stores/worldview-store";
 import type {
   DeploymentAreaClient,
   MissionAgentClientState,
   AgentIntelItemClient,
-  ChatMessageClient,
 } from "@/types";
+
+// Mission summaries have no verified coordinates. Never map model/SSE fields.
+function safeSource(value: unknown): string | undefined {
+  if (typeof value !== "string") return;
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+  } catch {
+    return;
+  }
+}
 
 /** Agent ID → display name / role mapping */
 const AGENT_INFO: Record<string, { name: string; role: string }> = {
@@ -28,12 +38,9 @@ export function useMissionControl() {
   const setMissionPhase = useWorldViewStore((s) => s.setMissionPhase);
   const updateAgentState = useWorldViewStore((s) => s.updateAgentState);
   const setAgentStates = useWorldViewStore((s) => s.setAgentStates);
-  const addMissionLog = useWorldViewStore((s) => s.addMissionLog);
-  const setMissionResults = useWorldViewStore((s) => s.setMissionResults);
   const setMissionOllamaStatus = useWorldViewStore((s) => s.setMissionOllamaStatus);
   const clearMission = useWorldViewStore((s) => s.clearMission);
   const addChatMessage = useWorldViewStore((s) => s.addChatMessage);
-  const updateChatMessage = useWorldViewStore((s) => s.updateChatMessage);
   const setChatGenerating = useWorldViewStore((s) => s.setChatGenerating);
 
   // Check Ollama status on mount
@@ -131,12 +138,9 @@ export function useMissionControl() {
                     id: String(item.id || ""),
                     title: String(item.title || ""),
                     summary: String(item.summary || ""),
-                    latitude: Number(item.latitude) || 0,
-                    longitude: Number(item.longitude) || 0,
                     category: String(item.category || ""),
                     subcategory: String(item.subcategory || ""),
-                    confidence: Number(item.confidence) || 0,
-                    sourceUrl: String(item.sourceUrl || ""),
+                    sourceUrl: safeSource(item.sourceUrl),
                     timestamp: String(item.timestamp || ""),
                   })
                 );
@@ -197,12 +201,9 @@ export function useMissionControl() {
                   id: String(item.id || ""),
                   title: String(item.title || ""),
                   summary: String(item.summary || ""),
-                  latitude: Number(item.latitude) || 0,
-                  longitude: Number(item.longitude) || 0,
                   category: String(item.category || ""),
                   subcategory: String(item.subcategory || ""),
-                  confidence: Number(item.confidence) || 0,
-                  sourceUrl: String(item.sourceUrl || ""),
+                  sourceUrl: safeSource(item.sourceUrl),
                   timestamp: String(item.timestamp || ""),
                 })
               );
@@ -252,7 +253,7 @@ export function useMissionControl() {
         globalEventSource = null;
       }
     };
-  }, [needsSse]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [needsSse]);
 
   // ── API actions ────────────────────────────────────────────────
 

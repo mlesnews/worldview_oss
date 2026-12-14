@@ -13,8 +13,8 @@ const CALL_TIMEOUT_MS = 20_000; // 20s — if it takes longer, use fallback
 const PROBE_TIMEOUT_MS = 15_000; // 15s — initial speed probe
 
 const EXTRACT_PROMPT = `Extract intel from this search result. Reply with ONLY a JSON object:
-{"title":"<short title>","summary":"<1 sentence>","lat":0,"lon":0,"confidence":0.5,"subcategory":"<type>"}
-JSON only. No explanation. No thinking.`;
+{"title":"<short title>","summary":"<1 sentence>","subcategory":"<type>"}
+Do not infer coordinates or supply a confidence score. JSON only.`;
 
 const CATEGORY_MAP: Record<SearchItem["category"], AgentCategory> = {
   military: "military",
@@ -137,11 +137,8 @@ function parseLlmResponse(
       id: `micro-${item.category}-${Date.now()}-${index}`,
       title: String(p.title || item.title).slice(0, 120),
       summary: String(p.summary || item.snippet).slice(0, 200),
-      latitude: Number(p.lat) || 0,
-      longitude: Number(p.lon) || 0,
       category: CATEGORY_MAP[item.category],
       subcategory: String(p.subcategory || p.type || item.category),
-      confidence: Math.min(1, Math.max(0, Number(p.confidence) || 0.5)),
       sourceUrl: item.url,
       timestamp: new Date().toISOString(),
     };
@@ -152,18 +149,15 @@ function parseLlmResponse(
 
 /**
  * Direct extraction — no LLM, just structured transform of search data.
- * Fast, always works, lower confidence since no AI enrichment.
+ * The search source supplies no verified position or confidence score.
  */
 function extractDirect(item: SearchItem, index: number): AgentIntelItem {
   return {
     id: `micro-${item.category}-${Date.now()}-${index}`,
     title: item.title.slice(0, 120),
     summary: item.snippet.slice(0, 200),
-    latitude: 0,
-    longitude: 0,
     category: CATEGORY_MAP[item.category],
     subcategory: item.category,
-    confidence: 0.4,
     sourceUrl: item.url,
     timestamp: new Date().toISOString(),
   };

@@ -36,7 +36,8 @@ export default function NewsLayer({ viewer }: Props) {
             details: {
               Source: n.source,
               Date: new Date(n.date).toUTCString(),
-              Tone: n.tone > 0 ? "Positive" : n.tone < -2 ? "Negative" : "Neutral",
+              Location: "GDELT place mention only",
+              Tone: n.tone == null ? "Unknown" : n.tone > 0 ? "Positive" : n.tone < -2 ? "Negative" : "Neutral",
               URL: n.url,
             },
             lon: n.longitude,
@@ -67,10 +68,17 @@ export default function NewsLayer({ viewer }: Props) {
     const color = Cesium.Color.fromCssColorString(NEWS_COLOR);
 
     for (const article of news) {
+      const { latitude, longitude, date } = article;
+      if (article.locationBasis !== "place-mention" || !date ||
+          !Number.isFinite(Date.parse(date)) || !article.source ||
+          !/^https?:\/\//i.test(article.url) || latitude == null || longitude == null ||
+          !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+          Math.abs(latitude) > 90 || Math.abs(longitude) > 180 ||
+          (latitude === 0 && longitude === 0)) continue;
       const entity = ds.entities.add({
         position: Cesium.Cartesian3.fromDegrees(
-          article.longitude,
-          article.latitude
+          longitude,
+          latitude
         ),
         billboard: {
           image: getLayerIcon("news", NEWS_COLOR),
@@ -81,7 +89,7 @@ export default function NewsLayer({ viewer }: Props) {
           scaleByDistance: new Cesium.NearFarScalar(1e4, 1.4, 8e6, 0.5),
         },
         label: {
-          text: "NEWS",
+          text: "NEWS MENTION",
           font: "11px monospace",
           fillColor: color,
           outlineColor: Cesium.Color.BLACK,

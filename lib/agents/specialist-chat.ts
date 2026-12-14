@@ -157,10 +157,9 @@ async function dispatchAgent(
 function summarizeResults(agentId: string, results: AgentIntelItem[]): string {
   if (results.length === 0) return `Agent ${agentId}: No relevant items found.`;
 
-  const items = results.slice(0, MAX_RESULT_ITEMS_IN_CONTEXT).map((r) => {
-    const loc = r.latitude && r.longitude ? ` (${r.latitude.toFixed(2)}, ${r.longitude.toFixed(2)})` : "";
-    return `- ${r.title}${loc}: ${r.summary.slice(0, 120)}`;
-  });
+  const items = results.slice(0, MAX_RESULT_ITEMS_IN_CONTEXT).map(
+    (r) => `- ${r.title}: ${r.summary.slice(0, 120)}`
+  );
 
   return `Agent ${agentId} found ${results.length} items:\n${items.join("\n")}`;
 }

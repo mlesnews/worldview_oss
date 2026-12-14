@@ -12,35 +12,13 @@ export async function GET() {
     const now = Date.now();
     const expired = now - lastFetch >= CACHE_TTL;
 
-    if (cachedArticles.length === 0) {
-      // Cold start: block on fetch
-      const fresh = await fetchRedditIntel();
-      if (fresh.length > 0) {
-        cachedArticles = fresh;
-        lastFetch = Date.now();
-      }
-      return NextResponse.json(cachedArticles);
+    if (expired || lastFetch === 0) {
+      cachedArticles = await fetchRedditIntel();
+      lastFetch = Date.now();
     }
-
-    if (expired) {
-      // Stale-while-revalidate: return cached, refresh in background
-      fetchRedditIntel()
-        .then((fresh) => {
-          if (fresh.length > 0) {
-            cachedArticles = fresh;
-            lastFetch = Date.now();
-          }
-        })
-        .catch(() => {});
-    }
-
-    return NextResponse.json(cachedArticles);
+    return NextResponse.json(cachedArticles, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Reddit API route error:", error);
-    // Return cached data on error if available
-    return NextResponse.json(
-      cachedArticles.length > 0 ? cachedArticles : [],
-      { status: cachedArticles.length > 0 ? 200 : 500 }
-    );
+    return NextResponse.json([], { status: 503 });
   }
 }

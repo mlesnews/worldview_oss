@@ -1,25 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useWorldViewStore } from "@/stores/worldview-store";
-import type { EntityInfo, DisasterCategory, MilitaryCategory, WhaleAlert, PolymarketPrediction, SyphonEvent, VcFundingEvent } from "@/types";
-
-const DISASTER_COLORS: Record<DisasterCategory, string> = {
-  earthquakes: "#ff6644",
-  wildfires: "#ff4400",
-  volcanoes: "#ff2200",
-  severeStorms: "#ffaa00",
-  floods: "#4488ff",
-  ice: "#88ccff",
-};
-
-const MILITARY_COLORS: Record<MilitaryCategory, string> = {
-  airstrikes: "#ff2200",
-  missileStrikes: "#ff6600",
-  groundOps: "#cc4400",
-  navalOps: "#4488ff",
-  other: "#ff8800",
-};
+import type { EntityInfo } from "@/types";
 
 interface FeedGroup {
   key: string;
@@ -32,11 +15,23 @@ interface FeedItem {
   id: string;
   title: string;
   meta: string;
-  entity: EntityInfo;
+  entity?: EntityInfo;
+  sourceUrl?: string;
+  videoId?: string;
+}
+
+function hasPosition(row: {latitude: number | null; longitude: number | null}):
+  row is {latitude: number; longitude: number} {
+  const {latitude, longitude} = row;
+  return latitude != null && longitude != null &&
+    Number.isFinite(latitude) && Number.isFinite(longitude) &&
+    Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 &&
+    (latitude !== 0 || longitude !== 0);
 }
 
 export default function DataFeed() {
   const layers = useWorldViewStore((s) => s.layers);
+  const isLive = useWorldViewStore((s) => s.isLive);
   const newsArticles = useWorldViewStore((s) => s.newsArticles);
   const liveStreams = useWorldViewStore((s) => s.liveStreams);
   const disasterEvents = useWorldViewStore((s) => s.disasterEvents);
@@ -55,27 +50,34 @@ export default function DataFeed() {
   if (layers.news && newsArticles.length > 0) {
     groups.push({
       key: "news",
-      label: "NEWS INTEL",
+      label: isLive ? "NEWS INTEL" : "NEWS REPLAY",
       color: "#ffcc00",
-      items: newsArticles.map((a) => ({
-        id: a.id,
-        title: a.title,
-        meta: `${a.source} · ${a.language}`,
-        entity: {
-          id: a.id,
-          type: "news",
-          name: a.title,
-          details: {
-            Source: a.source,
-            Date: new Date(a.date).toLocaleDateString(),
-            Language: a.language,
-            Tone: a.tone.toFixed(1),
-            URL: a.url,
+      items: newsArticles.map((a): FeedItem => {
+        const dated = a.date && Number.isFinite(Date.parse(a.date));
+        const date = a.date && dated ? new Date(a.date).toLocaleDateString() : "Unknown";
+        const base = { id: a.id, title: a.title };
+        if (!hasPosition(a) || a.locationBasis !== "place-mention" ||
+            !dated || !a.source || !/^https?:\/\//i.test(a.url)) {
+          return {
+            ...base,
+            meta: `${a.source} · ${date} · Unmapped`,
+            sourceUrl: /^https?:\/\//i.test(a.url) ? a.url : undefined,
+          };
+        }
+        return {
+          ...base,
+          meta: `${a.source} · ${date} · Place mention`,
+          entity: {
+            id: a.id, type: "news", name: a.title,
+            details: {
+              Source: a.source, Date: date, Language: a.language,
+              Tone: a.tone?.toFixed(1) ?? "Unknown", URL: a.url,
+              Location: "GDELT place mention only",
+            },
+            lat: a.latitude, lon: a.longitude,
           },
-          lat: a.latitude,
-          lon: a.longitude,
-        },
-      })),
+        };
+      }),
     });
   }
 
@@ -85,23 +87,21 @@ export default function DataFeed() {
       key: "livestreams",
       label: "LIVE FEEDS",
       color: "#ff4444",
-      items: liveStreams.map((s) => ({
-        id: s.id,
-        title: s.title,
-        meta: `${s.channelTitle} · ${s.city}`,
-        entity: {
-          id: s.id,
-          type: "livestream",
-          name: s.title,
-          details: {
-            Channel: s.channelTitle,
-            City: s.city,
-            VideoID: s.videoId,
+      items: liveStreams.map((s): FeedItem => {
+        const base = { id: s.id, title: s.title, videoId: s.videoId };
+        if (!hasPosition(s) || s.locationBasis !== "source-reported") {
+          return { ...base, meta: `${s.channelTitle} · Unmapped` };
+        }
+        return {
+          ...base,
+          meta: `${s.channelTitle} · ${s.city}`,
+          entity: {
+            id: s.id, type: "livestream", name: s.title,
+            details: { Channel: s.channelTitle, City: s.city, VideoID: s.videoId },
+            lat: s.latitude, lon: s.longitude,
           },
-          lat: s.latitude,
-          lon: s.longitude,
-        },
-      })),
+        };
+      }),
     });
   }
 
@@ -277,14 +277,18 @@ export default function DataFeed() {
           key={group.key}
           group={group}
           onSelect={(item) => {
+            if (!item.entity) {
+              if (item.videoId) openMediaModal(item.videoId, item.title);
+              else if (item.sourceUrl) window.open(item.sourceUrl, "_blank", "noopener,noreferrer");
+              return;
+            }
             setSelectedEntity(item.entity);
             flyTo(item.entity.lon, item.entity.lat, 500_000);
           }}
           onWatch={
             group.key === "livestreams"
               ? (item) => {
-                  const videoId = item.entity.details.VideoID;
-                  if (videoId) openMediaModal(String(videoId), item.entity.name);
+                  if (item.videoId) openMediaModal(item.videoId, item.title);
                 }
               : undefined
           }
@@ -304,16 +308,9 @@ function FeedGroupSection({
   onWatch?: (item: FeedItem) => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  const prevLengthRef = useRef(group.items.length);
-
-  // Reset "show all" when item count changes (new data arrived)
-  useEffect(() => {
-    if (group.items.length !== prevLengthRef.current) {
-      setShowAll(false);
-      prevLengthRef.current = group.items.length;
-    }
-  }, [group.items.length]);
+  // Expansion belongs to the list the reader opened.
+  const [expandedCount, setExpandedCount] = useState<number | null>(null);
+  const showAll = expandedCount === group.items.length;
 
   const INITIAL_COUNT = 10;
   const visibleItems = showAll ? group.items : group.items.slice(0, INITIAL_COUNT);
@@ -354,6 +351,7 @@ function FeedGroupSection({
                   {prefix}
                 </span>
                 <button
+                  disabled={!item.entity && !item.sourceUrl && !item.videoId}
                   onClick={() => onSelect(item)}
                   className="text-left flex-1 min-w-0 cursor-pointer hover:opacity-100 transition-opacity"
                 >
@@ -387,7 +385,7 @@ function FeedGroupSection({
           {/* Show more / less */}
           {hasMore && (
             <button
-              onClick={() => setShowAll(!showAll)}
+              onClick={() => setExpandedCount(showAll ? null : group.items.length)}
               className="text-[8px] text-green-600/50 hover:text-green-400 pl-3 cursor-pointer"
             >
               {showAll
