@@ -154,10 +154,11 @@ export interface LiveStream {
   title: string;
   channelTitle: string;
   videoId: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   thumbnailUrl: string;
   viewerCount?: number;
+  locationBasis?: "source-reported";
   city: string;
 }
 
@@ -251,11 +252,8 @@ export interface AgentIntelItemClient {
   id: string;
   title: string;
   summary: string;
-  latitude: number;
-  longitude: number;
   category: string;
   subcategory?: string;
-  confidence: number;
   sourceUrl?: string;
   timestamp: string;
 }
@@ -451,10 +449,11 @@ export interface NewsArticle {
   title: string;
   url: string;
   source: string;
-  latitude: number;
-  longitude: number;
-  date: string;
+  latitude: number | null;
+  longitude: number | null;
+  locationBasis?: "place-mention";
+  date: string | null;
   language: string;
-  tone: number; // GDELT tone score
+  tone: number | null; // GDELT tone score
   imageUrl?: string;
 }

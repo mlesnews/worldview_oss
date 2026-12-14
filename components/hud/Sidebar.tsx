@@ -31,7 +31,7 @@ const LAYERS: LayerOption[] = [
   { key: "gpuSupplyChain", label: "GPU Supply", icon: "\uD83D\uDCBB" },
   { key: "cryptoMining", label: "Crypto Mining", icon: "\u26CF" },
   { key: "vcFunding", label: "VC Funding", icon: "\uD83D\uDCB0" },
-  { key: "monkeyWerx", label: "MonkeyWerx", icon: "\uD83D\uDEE9" },
+  { key: "monkeyWerx", label: "Monkey Werx", icon: "◌" },
   { key: "militaryAircraft", label: "Mil Aircraft", icon: "\u2708", expandable: true },
   { key: "luminaConfidence", label: "Confidence", icon: "\uD83C\uDFAF" },
   { key: "customLayers", label: "Custom Layers", icon: "\u2605" },
@@ -76,6 +76,16 @@ const MILITARY_AIRCRAFT_SUBTYPES: { key: MilitaryAircraftCategory; label: string
 ];
 
 export default function Sidebar() {
+  const hasPoints: Partial<Record<LayerKey, boolean>> = {
+    syphonIntel: useWorldViewStore((s) => !!s.syphonEvents.length),
+    monkeyWerx: false,
+    vcFunding: useWorldViewStore((s) => !!s.vcFundingEvents.length),
+    whaleAlerts: useWorldViewStore((s) => !!s.whaleAlerts.length),
+    polymarket: useWorldViewStore((s) => !!s.polymarketPredictions.length),
+    energyGrid: useWorldViewStore((s) => !!s.energyGridNodes.length),
+    cryptoMining: useWorldViewStore((s) => !!s.cryptoMiningNodes.length),
+    luminaConfidence: useWorldViewStore((s) => !!s.luminaConfidencePoints.length),
+  };
   const layers = useWorldViewStore((s) => s.layers);
   const toggleLayer = useWorldViewStore((s) => s.toggleLayer);
   const flightFilters = useWorldViewStore((s) => s.flightFilters);
@@ -132,6 +142,7 @@ export default function Sidebar() {
           const isMilitary = layer.key === "militaryActions";
           const isMilAircraft = layer.key === "militaryAircraft";
           const hasExpand = layer.expandable && active;
+          const unknown = active && hasPoints[layer.key] === false;
 
           return (
             <div key={layer.key}>
@@ -157,7 +168,14 @@ export default function Sidebar() {
                   className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"
                 >
                   <span className="text-xs w-4 text-center">{layer.icon}</span>
-                  <span>{layer.label}</span>
+                  <span className="text-left">
+                    {layer.label}
+                    {unknown && (
+                      <span className="block text-[9px] text-amber-300">
+                        {layer.key === "monkeyWerx" ? "Commentary · Location unknown" : "Unknown"}
+                      </span>
+                    )}
+                  </span>
                 </button>
                 {hasExpand && (
                   <button
@@ -177,7 +195,7 @@ export default function Sidebar() {
                 {!hasExpand && (
                   <span
                     className={`ml-auto w-1.5 h-1.5 rounded-full ${
-                      active ? "bg-green-400 shadow-[0_0_4px_rgba(0,255,0,0.5)]" : "bg-green-900/30"
+                      unknown ? "bg-amber-300" : active ? "bg-green-400 shadow-[0_0_4px_rgba(0,255,0,0.5)]" : "bg-green-900/30"
                     }`}
                   />
                 )}

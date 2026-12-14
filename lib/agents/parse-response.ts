@@ -24,21 +24,17 @@ export function parseAgentResponse(
 
     return items
       .filter(
-        (item: Record<string, unknown>) => item.title && item.confidence !== undefined
+        (item: Record<string, unknown>) => item && typeof item.title === "string" && item.title.trim()
       )
       .map(
         (item: Record<string, unknown>, i: number): AgentIntelItem => ({
           id: `${agent.id}-${Date.now()}-${i}`,
           title: String(item.title || ""),
           summary: String(item.summary || ""),
-          latitude: Number(item.latitude) || 0,
-          longitude: Number(item.longitude) || 0,
           category: agent.category,
           subcategory: String(item.subcategory || item.classification || item.type || ""),
-          confidence: Math.min(1, Math.max(0, Number(item.confidence) || 0)),
-          sourceUrl: String(item.sourceUrl || item.url || ""),
+          // Model-supplied links and locations have no independent evidence.
           timestamp: new Date().toISOString(),
-          rawData: item as Record<string, unknown>,
         })
       );
   } catch {

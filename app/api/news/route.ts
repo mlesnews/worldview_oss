@@ -67,23 +67,6 @@ async function fetchAllGlobalNews(): Promise<NewsArticle[]> {
   });
 }
 
-/** Background-refresh global news without blocking the response */
-function refreshGlobalInBackground() {
-  fetchAllGlobalNews().then((fresh) => {
-    if (fresh.length > 0) {
-      cachedGlobalNews = fresh;
-      lastGlobalFetch = Date.now();
-    }
-  }).catch(() => {});
-}
-
-/** Background-refresh local news for a cache key */
-function refreshLocalInBackground(lat: number, lon: number, radiusKm: number, cacheKey: string) {
-  fetchGraphLocalNews(lat, lon, radiusKm).then((fresh) => {
-    locationCache.set(cacheKey, { articles: fresh, time: Date.now() });
-  }).catch(() => {});
-}
-
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = request.nextUrl;
@@ -94,17 +77,9 @@ export async function GET(request: NextRequest) {
     const now = Date.now();
     const globalExpired = now - lastGlobalFetch >= NEWS_CACHE_TTL_MS;
 
-    // Stale-while-revalidate for global news
-    if (cachedGlobalNews.length === 0) {
-      // Cold start: block on fetch (all sources in parallel)
-      const fresh = await fetchAllGlobalNews();
-      if (fresh.length > 0) {
-        cachedGlobalNews = fresh;
-        lastGlobalFetch = Date.now();
-      }
-    } else if (globalExpired) {
-      // Stale cache exists: return stale, refresh in background
-      refreshGlobalInBackground();
+    if (lastGlobalFetch === 0 || globalExpired) {
+      cachedGlobalNews = await fetchAllGlobalNews();
+      lastGlobalFetch = Date.now();
     }
 
     // If no location, return global only
@@ -124,11 +99,8 @@ export async function GET(request: NextRequest) {
     const cached = locationCache.get(cacheKey);
     const localExpired = !cached || now - cached.time >= NEWS_CACHE_TTL_MS;
 
-    if (cached) {
+    if (cached && !localExpired) {
       localArticles = cached.articles;
-      if (localExpired) {
-        refreshLocalInBackground(parsedLat, parsedLon, radius ? parseFloat(radius) : 250, cacheKey);
-      }
     } else {
       localArticles = await fetchGraphLocalNews(parsedLat, parsedLon, radius ? parseFloat(radius) : 250);
 
@@ -155,6 +127,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json([...cachedGlobalNews, ...uniqueLocal]);
   } catch (error) {
     console.error("News API error:", error);
-    return NextResponse.json(cachedGlobalNews.length > 0 ? cachedGlobalNews : [], { status: cachedGlobalNews.length > 0 ? 200 : 500 });
+    return NextResponse.json([], { status: 503 });
   }
 }

@@ -66,10 +66,15 @@ export default function LiveStreamLayer({ viewer }: Props) {
     const color = Cesium.Color.fromCssColorString(STREAM_COLOR);
 
     for (const stream of streams) {
+      const { latitude, longitude } = stream;
+      if (stream.locationBasis !== "source-reported" ||
+          latitude == null || longitude == null || !Number.isFinite(latitude) ||
+          !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 ||
+          (latitude === 0 && longitude === 0)) continue;
       const entity = ds.entities.add({
         position: Cesium.Cartesian3.fromDegrees(
-          stream.longitude,
-          stream.latitude,
+          longitude,
+          latitude,
           100
         ),
         billboard: {

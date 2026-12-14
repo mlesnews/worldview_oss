@@ -45,55 +45,46 @@ export function useNews(enabled: boolean) {
     try {
       const vp = viewportRef.current;
 
-      if (isLiveRef.current) {
-        // Live mode: use the primary /api/news endpoint (GDELT + RSS + Reddit)
-        let url = "/api/news";
-        if (vp.isZoomedIn) {
-          const params = new URLSearchParams({
-            lat: String(vp.centerLat),
-            lon: String(vp.centerLon),
-            radius: String(Math.round(vp.radiusKm)),
-          });
-          url = `/api/news?${params}`;
-        }
-
-        const res = await fetch(url, { signal });
-        if (res.ok) {
-          const data: NewsArticle[] = await res.json();
-          setNews(data);
-          setNewsArticles(data);
-        }
-      } else {
-        // Historical mode: query JanusGraph, fall back to empty
-        const date = simDateRef.current;
-        const dateStr = date.toISOString().slice(0, 10).replace(/-/g, "");
+      let url = "/api/news";
+      if (!isLiveRef.current) {
+        const day = simDateRef.current.toISOString().slice(0, 10).replace(/-/g, "");
         const hour = String(simHourRef.current).padStart(2, "0");
-        const url = `/api/news/historical?date=${dateStr}&hour=${hour}`;
-
-        const res = await fetch(url, { signal });
-        if (res.ok) {
-          const data: NewsArticle[] = await res.json();
-          setNews(data);
-          setNewsArticles(data);
-        }
+        url = `/api/news/historical?date=${day}&hour=${hour}`;
+      } else if (vp.isZoomedIn) {
+        const params = new URLSearchParams({
+          lat: String(vp.centerLat),
+          lon: String(vp.centerLon),
+          radius: String(Math.round(vp.radiusKm)),
+        });
+        url += `?${params}`;
       }
+
+      const res = await fetch(url, { signal, cache: "no-store" });
+      if (!res.ok) throw new Error(`News HTTP ${res.status}`);
+      const data: NewsArticle[] = await res.json();
+      if (!Array.isArray(data)) throw new Error("Expected a news list");
+      if (signal.aborted) return;
+      setNews(data);
+      setNewsArticles(data);
     } catch (err) {
-      if ((err as Error).name !== "AbortError") {
+      if (!signal.aborted) {
+        setNews([]);
+        setNewsArticles([]);
         console.error("News fetch error:", err);
       }
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- Zustand actions are stable refs
   }, [setNewsArticles]);
 
   useEffect(() => {
+    // Clear previous mode immediately, including the global text feed.
+    setNews([]);
+    setNewsArticles([]);
     if (!enabled) {
-      setNews([]);
-      setNewsArticles([]);
+      setLoading(false);
       return;
     }
-
     fetchData();
 
     // Only poll in live mode
@@ -104,8 +95,9 @@ export function useNews(enabled: boolean) {
     return () => {
       abortRef.current?.abort();
       if (intervalRef.current) clearInterval(intervalRef.current);
+      setNewsArticles([]);
     };
-  }, [enabled, viewportKey, simKey, fetchData, isLive]);
+  }, [enabled, viewportKey, simKey, fetchData, isLive, setNewsArticles]);
 
   return { news, loading };
 }

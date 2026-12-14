@@ -9,7 +9,7 @@ import {
 /**
  * GET /api/news/historical?date=YYYYMMDD&hour=HH
  *
- * Queries JanusGraph for articles within ±30min of the requested time.
+ * Queries JanusGraph for articles within the window ending at the requested time.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const date = searchParams.get("date"); // YYYYMMDD
     const hour = searchParams.get("hour"); // HH (00-23)
 
-    if (!date || date.length !== 8) {
+    if (!date || !/^\d{8}$/.test(date)) {
       return NextResponse.json(
         { error: "date parameter required (YYYYMMDD)" },
         { status: 400 }
@@ -27,18 +27,18 @@ export async function GET(request: NextRequest) {
     const year = date.slice(0, 4);
     const month = date.slice(4, 6);
     const day = date.slice(6, 8);
-    const h = hour ? parseInt(hour, 10) : DEFAULT_HISTORICAL_HOUR;
-    const clampedHour = Math.max(
-      0,
-      Math.min(23, isNaN(h) ? DEFAULT_HISTORICAL_HOUR : h)
-    );
-
-    // Build center time and ± window
-    const centerTime = new Date(
-      `${year}-${month}-${day}T${String(clampedHour).padStart(2, "0")}:00:00Z`
-    );
-    const startMs = centerTime.getTime() - HISTORICAL_WINDOW_MS;
-    const endMs = centerTime.getTime() + HISTORICAL_WINDOW_MS;
+    if (hour !== null && !/^(?:[01]?\d|2[0-3])$/.test(hour)) {
+      return NextResponse.json({error: "Invalid UTC hour"}, {status: 400});
+    }
+    const h = String(hour ?? DEFAULT_HISTORICAL_HOUR).padStart(2, "0");
+    const iso = `${year}-${month}-${day}T${h}:00:00.000Z`;
+    const centerTime = new Date(iso);
+    if (!Number.isFinite(centerTime.getTime()) || centerTime.toISOString() !== iso) {
+      return NextResponse.json({error: "Invalid UTC day"}, {status: 400});
+    }
+    // Never include observations from after the replay cutoff.
+    const endMs = centerTime.getTime();
+    const startMs = endMs - HISTORICAL_WINDOW_MS;
 
     const articles = await getArticlesByDateRange(
       startMs,
@@ -50,7 +50,6 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("Historical news API error:", error);
 
-    // Return empty array if graph is unavailable (graceful degradation)
-    return NextResponse.json([], { status: 200 });
+    return NextResponse.json([], { status: 503 });
   }
 }

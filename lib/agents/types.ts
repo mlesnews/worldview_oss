@@ -25,11 +25,11 @@ export interface AgentIntelItem {
   id: string;
   title: string;
   summary: string;
-  latitude: number;
-  longitude: number;
+  // Search summaries lack independent coordinate evidence.
+  latitude?: never;
+  longitude?: never;
   category: AgentCategory;
   subcategory?: string;
-  confidence: number; // 0-1 confidence score
   sourceUrl?: string;
   timestamp: string;
   rawData?: Record<string, unknown>;

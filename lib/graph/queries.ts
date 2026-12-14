@@ -33,7 +33,7 @@ export async function getArticlesByDateRange(
     .order()
     .by("date", order.desc)
     .limit(limit)
-    .project("gkgRecordId", "date", "sourceCommonName", "documentUrl", "tone", "sharingImage", "title")
+    .project("gkgRecordId", "date", "sourceCommonName", "documentUrl", "tone", "sharingImage", "title", "places")
     .by("gkgRecordId")
     .by("date")
     .by("sourceCommonName")
@@ -41,58 +41,52 @@ export async function getArticlesByDateRange(
     .by("tone")
     .by(__.coalesce(__.values("sharingImage"), __.constant("")))
     .by(__.coalesce(__.values("title"), __.constant("")))
+    .by(__.out("located_in").limit(2).project("lat", "lon").by("lat").by("lon").fold())
     .toList();
 
-  // Get location data for each article
+  return articlesFromGraph(results);
+}
+
+// GraphSON can decode a projection as a Map or an object.
+function fields(value: unknown): Record<string, unknown> {
+  if (value instanceof Map) return Object.fromEntries(value);
+  return value && typeof value === "object" ? value as Record<string, unknown> : {};
+}
+
+function articlesFromGraph(results: unknown[]): NewsArticle[] {
   const articles: NewsArticle[] = [];
+  for (const row of results) {
+    const r = fields(row);
+    const date = new Date(Number(r.date));
+    if (!r.gkgRecordId || typeof r.documentUrl !== "string" ||
+        !/^https?:\/\//i.test(r.documentUrl) || !Number.isFinite(date.getTime()) ||
+        date.getTime() <= 0) continue;
 
-  for (const r of results as Record<string, unknown>[]) {
-    // Find first location connected to this article
-    let lat = 0;
-    let lon = 0;
-
-    try {
-      const locResult = await g
-        .V()
-        .has("article", "gkgRecordId", r.gkgRecordId as string)
-        .out("located_in")
-        .limit(1)
-        .project("lat", "lon")
-        .by("lat")
-        .by("lon")
-        .toList();
-
-      if (locResult.length > 0) {
-        const loc = locResult[0] as Record<string, number>;
-        lat = loc.lat || 0;
-        lon = loc.lon || 0;
-      }
-    } catch {
-      // No location data
-    }
-
-    // date may come back as number or string depending on serializer
-    let dateStr: string;
-    try {
-      dateStr = new Date(Number(r.date)).toISOString();
-    } catch {
-      dateStr = new Date().toISOString();
-    }
+    // A mention is context, never proof of where an event occurred.
+    // Multiple places are ambiguous. Retain the headline without a point.
+    const mentions = Array.isArray(r.places) ? r.places : [];
+    const { lat, lon } = fields(mentions[0]);
+    const source = typeof r.sourceCommonName === "string" && r.sourceCommonName.trim();
+    const located = !!source && mentions.length === 1 &&
+      typeof lat === "number" && typeof lon === "number" &&
+      Math.abs(lat) <= 90 && Math.abs(lon) <= 180 &&
+      (lat !== 0 || lon !== 0);
 
     articles.push({
-      id: r.gkgRecordId as string,
-      title: (r.title as string) || (r.sourceCommonName as string) || "Untitled",
-      url: r.documentUrl as string,
-      source: r.sourceCommonName as string,
-      latitude: lat,
-      longitude: lon,
-      date: dateStr,
-      language: "en",
-      tone: Number(r.tone) || 0,
-      imageUrl: (r.sharingImage as string) || undefined,
+      id: String(r.gkgRecordId),
+      title: typeof r.title === "string" && r.title.trim() || r.documentUrl,
+      url: r.documentUrl,
+      source: source || "Unknown",
+      latitude: located ? lat : null,
+      longitude: located ? lon : null,
+      locationBasis: located ? "place-mention" : undefined,
+      date: date.toISOString(),
+      language: "Unknown",
+      // Historical ingestion defaulted absent tone to zero.
+      tone: typeof r.tone === "number" && Number.isFinite(r.tone) && r.tone !== 0 ? r.tone : null,
+      imageUrl: typeof r.sharingImage === "string" && r.sharingImage || undefined,
     });
   }
-
   return articles;
 }
 
@@ -133,27 +127,18 @@ export async function getArticlesByLocation(
     .order()
     .by("date", order.desc)
     .limit(limit)
-    .project("gkgRecordId", "date", "sourceCommonName", "documentUrl", "tone", "sharingImage")
+    .project("gkgRecordId", "date", "sourceCommonName", "documentUrl", "tone", "sharingImage", "title", "places")
     .by("gkgRecordId")
     .by("date")
     .by("sourceCommonName")
     .by("documentUrl")
     .by("tone")
     .by(__.coalesce(__.values("sharingImage"), __.constant("")))
+    .by(__.coalesce(__.values("title"), __.constant("")))
+    .by(__.out("located_in").limit(2).project("lat", "lon").by("lat").by("lon").fold())
     .toList();
 
-  return (results as Record<string, unknown>[]).map((r) => ({
-    id: r.gkgRecordId as string,
-    title: (r.sourceCommonName as string) || "Untitled",
-    url: r.documentUrl as string,
-    source: r.sourceCommonName as string,
-    latitude: lat, // approximate to search center
-    longitude: lon,
-    date: new Date(r.date as number).toISOString(),
-    language: "en",
-    tone: r.tone as number,
-    imageUrl: (r.sharingImage as string) || undefined,
-  }));
+  return articlesFromGraph(results);
 }
 
 /**
