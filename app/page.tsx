@@ -16,6 +16,7 @@ import ScopeOverlay from "@/components/hud/ScopeOverlay";
 import DataFeed from "@/components/hud/DataFeed";
 import TimelineSlider from "@/components/hud/TimelineSlider";
 import MissionControlModal from "@/components/mission-control/MissionControlModal";
+import VoiceGlowOverlay from "@/components/effects/VoiceGlowOverlay";
 
 // CesiumJS must be loaded client-side only (no SSR)
 const Globe = dynamic(() => import("@/components/Globe"), {
@@ -24,7 +25,7 @@ const Globe = dynamic(() => import("@/components/Globe"), {
     <div className="w-full h-full flex items-center justify-center bg-[#000a00]">
       <div className="flex flex-col items-center gap-4">
         <div className="text-green-500 font-mono text-lg tracking-[0.3em] hud-glow animate-pulse">
-          WORLDVIEW
+          Awesome Worldview OSS
         </div>
         <div className="text-green-700/50 font-mono text-[10px] tracking-widest">
           INITIALIZING SYSTEMS...
@@ -62,7 +63,7 @@ export default function Dashboard() {
           <BottomBar />
         </div>
 
-        {/* CENTER - Globe in circular viewport + timeline */}
+        {/* CENTER - Globe in circular viewport */}
         <div className="flex-1 flex flex-col items-center justify-center bg-[#000a00] relative min-w-0">
           <div className="scope-container">
             <div className="scope-viewport">
@@ -71,7 +72,6 @@ export default function Dashboard() {
             </div>
             <ScopeOverlay />
           </div>
-          <TimelineSlider />
         </div>
 
         {/* RIGHT PANEL - Data Display */}
@@ -80,6 +80,9 @@ export default function Dashboard() {
           <DataFeed />
         </div>
       </div>
+
+      {/* Timeline Command Bar (full-width) */}
+      <TimelineSlider />
 
       {/* Bottom Classification Banner */}
       <div className="w-full bg-[#1a0000]/80 border-t border-red-900/50 text-center py-0.5 flex-shrink-0 z-20">
@@ -99,6 +102,9 @@ export default function Dashboard() {
 
       {/* Mission Control Modal */}
       <MissionControlModal />
+
+      {/* Voice Assistant glow overlay (recording state) */}
+      <VoiceGlowOverlay />
     </div>
   );
 }

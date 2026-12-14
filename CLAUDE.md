@@ -130,6 +130,18 @@
 - `MissionControlModal.tsx` collapsed bar: shows coordinates, radius controls, CONFIRM/CANCEL, drag instructions
 - CONFIRM commits `pendingAreaRef` to Zustand and restores full modal
 
+## Voice Control System
+- `voice-server/` — Python sidecar: speech-to-text → Ollama LLM → text-to-speech
+- `hooks/useVoiceAssistant.ts` — Client hook: mic recording, audio send/receive, push-to-talk (V key)
+  - Returns `status`, `sidecarConnected`, `error`, `startRecording`, `stopRecording`, `stopPlayback`
+  - `error` comes from Zustand `voiceAssistant.error` — displayed in VoiceButton, logged to console
+- `components/hud/VoiceButton.tsx` — Mic button with status label + error display (auto-clears after 5s)
+- `lib/voice/tools.ts` — Parses tool call markers from LLM response text, executes store actions
+- `/api/voice` — POST audio blob, returns `{ text, audioBase64 }`
+- `/api/voice/status` — Health check (polled every `VOICE_STATUS_POLL_MS`)
+- `/api/voice/interrupt` — POST to cancel in-progress generation
+- **PipeWire gotcha (Linux)**: if `pactl list sources short` shows only a `.monitor` source (no `alsa_input`), the card profile is output-only. Fix: `pactl set-card-profile <card_name> "output:analog-stereo+input:analog-stereo"`. Without this, `getUserMedia({ audio: true })` throws "Requested device not found"
+
 ## GDELT API — HTTPS vs HTTP
 - **HTTPS fails from Node.js** for `data.gdeltproject.org` and `api.gdeltproject.org` with TLS cert mismatch (hosts redirect to Google Cloud Storage which serves `*.storage.googleapis.com` certs)
 - **All GDELT URLs must use HTTP** from server-side code — `curl` works with HTTPS but Node.js `fetch` does not
@@ -140,11 +152,11 @@
 - When adding new configurable values, add them here instead of using inline magic numbers
 
 ## Commands
-- `npm run dev` — starts dev server (check output for actual port, often not 3000)
-- `npm run build` — production build, use to verify compilation
-- `npm run init-schema` — initialize JanusGraph schema (requires `docker compose up -d`)
-- `npm run ingest-gkg` — daily GKG ingestion (last 24h or since cursor)
-- `npm run ingest-gkg-backfill` — historical backfill (add `-- --from YYYYMMDD --to YYYYMMDD`)
+- `pnpm dev` — starts dev server (check output for actual port, often not 3000)
+- `pnpm build` — production build, use to verify compilation
+- `pnpm init-schema` — initialize JanusGraph schema (requires `docker compose up -d`)
+- `pnpm ingest-gkg` — daily GKG ingestion (last 24h or since cursor)
+- `pnpm ingest-gkg-backfill` — historical backfill (add `-- --from YYYYMMDD --to YYYYMMDD`)
 - If dev server won't start: `rm -rf .next` to clear cache and stale lock files
 
 ## CCTV Camera Feeds
@@ -224,7 +236,7 @@ async function fetchPhoenixCameras(): Promise<Camera[]> {
 
 **After adding the fetcher:**
 1. Add it to the `Promise.allSettled` in `getAllCameras()` (uses allSettled — one failure won't block others)
-2. Run `npm run build` — zero errors
+2. Run `pnpm build` — zero errors
 3. The clustering system handles everything else automatically (no changes to CameraLayer needed)
 
 ## Code Style
