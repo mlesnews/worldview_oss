@@ -72,6 +72,19 @@ export interface Satellite {
   altitude: number; // km
   velocity: number; // km/s
   category: string;
+  tleLine1?: string;
+  tleLine2?: string;
+}
+
+// Motion state for dead-reckoning interpolation (flights + ISS)
+export interface FlightMotionState {
+  lat: number;
+  lon: number;
+  alt: number; // meters
+  velocity: number; // m/s
+  heading: number; // degrees, 0=north, clockwise
+  verticalRate: number; // m/s
+  timestamp: number; // seconds (epoch)
 }
 
 // Earthquake data from USGS
@@ -443,6 +456,31 @@ export interface CustomLayer {
   color?: string;
   icon?: string;
   metadata?: Record<string, string | number>;
+}
+
+// ── Voice Assistant ─────────────────────────────────────────────
+
+export type VoiceStatus = 'offline' | 'idle' | 'recording' | 'processing' | 'speaking';
+
+export interface VoiceToolCall {
+  tool: string;
+  params: Record<string, string>;
+}
+
+export interface VoiceExchange {
+  id: string;
+  timestamp: number;
+  userAudioDurationMs: number;
+  assistantText: string;
+  toolCalls: VoiceToolCall[];
+}
+
+export interface VoiceAssistantState {
+  status: VoiceStatus;
+  sidecarConnected: boolean;
+  lastExchange: VoiceExchange | null;
+  error: string | null;
+  transcript: string | null;
 }
 
 // Geo-tagged news article (GDELT)

@@ -40,6 +40,7 @@ import MonkeyWerxLayer from "@/components/layers/MonkeyWerxLayer";
 import MilitaryAircraftLayer from "@/components/layers/MilitaryAircraftLayer";
 import LuminaConfidenceLayer from "@/components/layers/LuminaConfidenceLayer";
 import CustomLayerComponent from "@/components/layers/CustomLayerComponent";
+import InfoBoxOverlay from "@/components/layers/InfoBoxOverlay";
 
 export default function Globe() {
   const viewerRef = useRef<Cesium.Viewer | null>(null);
@@ -270,6 +271,7 @@ export default function Globe() {
           {layers.luminaConfidence && <LuminaConfidenceLayer viewer={viewerRef.current} />}
           {layers.customLayers && <CustomLayerComponent viewer={viewerRef.current} />}
           <DeploymentLayer viewer={viewerRef.current} />
+          <InfoBoxOverlay viewer={viewerRef.current} />
         </>
       )}
     </div>
