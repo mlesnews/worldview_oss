@@ -15,7 +15,6 @@
     "ingest-gkg-backfill": "npx tsx scripts/ingest-gkg.ts --backfill"
   },
   "dependencies": {
-    "@next/swc-linux-x64-gnu": "^16.1.6",
     "adm-zip": "^0.5.16",
     "ai": "^6.0.105",
     "cesium": "^1.138.0",
