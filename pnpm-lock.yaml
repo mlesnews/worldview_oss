@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      '@next/swc-linux-x64-gnu':
-        specifier: ^16.1.6
-        version: 16.1.6
       adm-zip:
         specifier: ^0.5.16
         version: 0.5.16
